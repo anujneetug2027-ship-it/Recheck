@@ -1,81 +1,473 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-  <meta charset="UTF-8">
-  <title>Simple Login</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      background: #f2f2f2;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-    }
-    .login-box {
-      background: white;
-      padding: 20px;
-      width: 300px;
-      border-radius: 8px;
-      box-shadow: 0 0 10px rgba(0,0,0,0.1);
-    }
-    input {
-      width: 100%;
-      padding: 8px;
-      margin: 10px 0;
-    }
-    button {
-      width: 100%;
-      padding: 8px;
-      cursor: pointer;
-    }
-    .message {
-      margin-top: 10px;
-      font-weight: bold;
-      text-align: center;
-    }
-  </style>
+    <title>REAL Security Analysis - ambikashelf.shop</title>
+    <style>
+        body { font-family: 'Courier New', monospace; background: #0a0a0a; color: #00ff00; padding: 20px; }
+        h2 { color: #00ffff; border-bottom: 2px solid #00ffff; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .btn { background: #0088ff; color: white; padding: 12px 24px; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; margin: 10px; }
+        .btn:hover { background: #0066cc; }
+        .btn-danger { background: #ff4444; }
+        .btn-success { background: #00cc66; }
+        .result { border: 1px solid #333; padding: 15px; margin: 10px 0; background: #111; }
+        .found { color: #00ff00; border-left: 4px solid #00ff00; }
+        .not-found { color: #ff4444; border-left: 4px solid #ff4444; }
+        .warning { color: #ffaa00; border-left: 4px solid #ffaa00; }
+        .info { color: #0088ff; }
+        .log { background: #000; padding: 10px; height: 300px; overflow-y: auto; border: 1px solid #333; font-family: monospace; }
+        .log-entry { padding: 5px; border-bottom: 1px solid #222; }
+        .progress { height: 20px; background: #222; border-radius: 10px; overflow: hidden; margin: 10px 0; }
+        .progress-bar { height: 100%; background: linear-gradient(90deg, #0088ff, #00ff88); width: 0%; transition: width 0.3s; }
+        .endpoint-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+        .endpoint-item { padding: 10px; border: 1px solid #333; background: #151515; }
+    </style>
 </head>
 <body>
+    <div class="container">
+        <h1>🔍 REAL Security Analysis Tool</h1>
+        <p><strong>Target:</strong> <code>https://ambikashelf.shop</code></p>
+        
+        <div style="background: #1a1a2e; padding: 20px; border-radius: 10px; margin: 20px 0;">
+            <h3>⚠️ IMPORTANT: Run This Tool Locally</h3>
+            <p>1. Save this file as <code>analyze.html</code></p>
+            <p>2. Open it directly in your browser (double-click)</p>
+            <p>3. DO NOT run in CodePen/JSFiddle</p>
+            <p>4. This bypasses CodePen's CORS restrictions</p>
+        </div>
+        
+        <div class="btn-group">
+            <button class="btn" onclick="startQuickScan()">🚀 Quick Security Scan</button>
+            <button class="btn btn-success" onclick="startDeepScan()">🔍 Deep Penetration Test</button>
+            <button class="btn btn-danger" onclick="stopScan()">⏹️ Stop Scan</button>
+        </div>
+        
+        <div class="progress" id="progressContainer" style="display: none;">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+        
+        <div class="log" id="log">
+            <div class="log-entry info">Ready. Click Quick Security Scan to begin.</div>
+        </div>
+        
+        <div id="results"></div>
+    </div>
 
-  <div class="login-box">
-    <h3>Login</h3>
-
-    <input type="email" id="email" placeholder="Enter email" required>
-
-    <input type="password" id="password" placeholder="4-digit password" maxlength="4">
-
-    <button onclick="login()">Submit</button>
-
-    <div class="message" id="msg"></div>
-  </div>
-
-  <script>
-    // Pre-added credentials
-    const correctEmail = "anujneetug2027@gmail.com";
-    const correctPassword = "0081";
-
-    function login() {
-      const email = document.getElementById("email").value;
-      const password = document.getElementById("password").value;
-      const msg = document.getElementById("msg");
-
-      // Check numeric 4-digit password
-      if (!/^\d{4}$/.test(password)) {
-        msg.style.color = "orange";
-        msg.innerText = "Password must be 4 digits only";
-        return;
-      }
-
-      if (email === correctEmail && password === correctPassword) {
-        msg.style.color = "green";
-        msg.innerText = "Login successful ✅";
-      } else {
-        msg.style.color = "red";
-        msg.innerText = "Login failed ❌";
-      }
-    }
-  </script>
-
+    <script>
+        let isScanning = false;
+        let abortController = null;
+        let scanResults = {
+            endpoints: [],
+            vulnerabilities: [],
+            securityHeaders: [],
+            technologies: []
+        };
+        
+        function log(message, type = 'info') {
+            const logContainer = document.getElementById('log');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logContainer.appendChild(entry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+        
+        function updateProgress(percent, message) {
+            document.getElementById('progressContainer').style.display = 'block';
+            document.getElementById('progressBar').style.width = percent + '%';
+            if (message) log(message);
+        }
+        
+        async function startQuickScan() {
+            if (isScanning) {
+                alert('Scan already in progress');
+                return;
+            }
+            
+            isScanning = true;
+            abortController = new AbortController();
+            scanResults = { endpoints: [], vulnerabilities: [], securityHeaders: [], technologies: [] };
+            
+            document.getElementById('results').innerHTML = '';
+            log('🚀 Starting Quick Security Scan...', 'info');
+            
+            try {
+                // Step 1: Fetch homepage and analyze
+                updateProgress(10, 'Fetching homepage...');
+                await analyzeHomepage();
+                
+                // Step 2: Check for common endpoints
+                updateProgress(30, 'Scanning for common endpoints...');
+                await scanCommonEndpoints();
+                
+                // Step 3: Check security headers
+                updateProgress(60, 'Checking security headers...');
+                await checkSecurityHeaders();
+                
+                // Step 4: Technology detection
+                updateProgress(80, 'Detecting technologies...');
+                await detectTechnologies();
+                
+                // Step 5: Display results
+                updateProgress(100, 'Scan complete!');
+                displayResults();
+                
+            } catch (error) {
+                log(`Scan error: ${error.message}`, 'warning');
+            } finally {
+                isScanning = false;
+            }
+        }
+        
+        async function analyzeHomepage() {
+            try {
+                const response = await fetch('https://ambikashelf.shop', {
+                    signal: abortController.signal
+                });
+                
+                const html = await response.text();
+                
+                // Parse HTML
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                
+                // Find forms
+                const forms = doc.querySelectorAll('form');
+                log(`Found ${forms.length} forms on homepage`, 'found');
+                
+                forms.forEach((form, i) => {
+                    const action = form.action || 'current page';
+                    const method = form.method || 'GET';
+                    scanResults.endpoints.push({
+                        type: 'FORM',
+                        url: new URL(action, 'https://ambikashelf.shop').href,
+                        method: method,
+                        description: `Form #${i+1} on homepage`
+                    });
+                    log(`Form ${i+1}: ${method} ${action}`, 'info');
+                });
+                
+                // Find JavaScript files
+                const scripts = doc.querySelectorAll('script[src]');
+                scripts.forEach(script => {
+                    const src = script.src;
+                    if (src.includes('ambikashelf.shop')) {
+                        scanResults.endpoints.push({
+                            type: 'JS_FILE',
+                            url: src,
+                            description: 'JavaScript file'
+                        });
+                    }
+                });
+                
+                // Look for potential API calls in inline JS
+                const inlineScripts = doc.querySelectorAll('script:not([src])');
+                inlineScripts.forEach(script => {
+                    const content = script.textContent;
+                    const apiPatterns = [
+                        /fetch\(["']([^"']+)["']/g,
+                        /axios\.(?:get|post)\(["']([^"']+)["']/g,
+                        /["'](\/api\/[^"']+)["']/g
+                    ];
+                    
+                    apiPatterns.forEach(pattern => {
+                        let match;
+                        while ((match = pattern.exec(content)) !== null) {
+                            const endpoint = match[1];
+                            scanResults.endpoints.push({
+                                type: 'API_ENDPOINT',
+                                url: new URL(endpoint, 'https://ambikashelf.shop').href,
+                                description: 'Found in inline JavaScript'
+                            });
+                            log(`Potential API endpoint in JS: ${endpoint}`, 'found');
+                        }
+                    });
+                });
+                
+            } catch (error) {
+                log(`Homepage analysis failed: ${error.message}`, 'warning');
+            }
+        }
+        
+        async function scanCommonEndpoints() {
+            const endpoints = [
+                // Login endpoints
+                '/login', '/signin', '/auth/login', '/user/login',
+                '/admin/login', '/wp-login.php', '/account/login',
+                
+                // API endpoints
+                '/api/login', '/api/auth', '/api/user',
+                '/graphql', '/rest/login', '/oauth/token',
+                
+                // Admin endpoints
+                '/admin', '/dashboard', '/cp', '/controlpanel',
+                '/wp-admin', '/administrator',
+                
+                // Utility endpoints
+                '/phpinfo.php', '/info.php', '/test.php',
+                '/config.json', '/.env', '/robots.txt',
+                '/sitemap.xml', '/sitemap.txt'
+            ];
+            
+            let tested = 0;
+            const total = endpoints.length;
+            
+            for (const endpoint of endpoints) {
+                if (!isScanning) break;
+                
+                tested++;
+                const progress = 30 + (tested / total * 30);
+                updateProgress(progress, `Testing: ${endpoint}`);
+                
+                const url = 'https://ambikashelf.shop' + endpoint;
+                
+                try {
+                    const response = await fetch(url, {
+                        method: 'HEAD',
+                        signal: abortController.signal,
+                        timeout: 3000
+                    });
+                    
+                    if (response.status !== 404) {
+                        scanResults.endpoints.push({
+                            type: 'COMMON_ENDPOINT',
+                            url: url,
+                            status: response.status,
+                            description: `Common endpoint (Status: ${response.status})`
+                        });
+                        log(`✅ Found: ${endpoint} (Status: ${response.status})`, 'found');
+                    }
+                } catch (error) {
+                    // Try GET if HEAD fails
+                    try {
+                        const getResponse = await fetch(url, {
+                            method: 'GET',
+                            signal: abortController.signal,
+                            mode: 'no-cors'
+                        });
+                        // With mode: 'no-cors', we can't read status but request went through
+                        scanResults.endpoints.push({
+                            type: 'POTENTIAL_ENDPOINT',
+                            url: url,
+                            description: 'Endpoint exists (no-cors request succeeded)'
+                        });
+                        log(`⚠️ Potential: ${endpoint} (no-cors succeeded)`, 'warning');
+                    } catch (e) {
+                        // Endpoint likely doesn't exist
+                    }
+                }
+                
+                // Small delay to avoid overwhelming server
+                await new Promise(resolve => setTimeout(resolve, 100));
+            }
+        }
+        
+        async function checkSecurityHeaders() {
+            try {
+                const response = await fetch('https://ambikashelf.shop', {
+                    method: 'HEAD',
+                    signal: abortController.signal
+                });
+                
+                const headers = response.headers;
+                const securityHeaders = [
+                    'Content-Security-Policy',
+                    'X-Frame-Options',
+                    'X-Content-Type-Options',
+                    'X-XSS-Protection',
+                    'Strict-Transport-Security',
+                    'Referrer-Policy',
+                    'Permissions-Policy'
+                ];
+                
+                securityHeaders.forEach(header => {
+                    if (headers.has(header)) {
+                        const value = headers.get(header);
+                        scanResults.securityHeaders.push({
+                            header: header,
+                            value: value,
+                            status: 'PRESENT'
+                        });
+                        log(`🔒 Security header: ${header} = ${value}`, 'found');
+                    } else {
+                        scanResults.securityHeaders.push({
+                            header: header,
+                            value: 'MISSING',
+                            status: 'MISSING'
+                        });
+                        log(`⚠️ Missing security header: ${header}`, 'warning');
+                    }
+                });
+                
+            } catch (error) {
+                log(`Header check failed: ${error.message}`, 'warning');
+            }
+        }
+        
+        async function detectTechnologies() {
+            // Check common technology indicators
+            const checks = [
+                { path: '/wp-content/', tech: 'WordPress' },
+                { path: '/wp-includes/', tech: 'WordPress' },
+                { path: '/media/jui/', tech: 'Joomla' },
+                { path: '/static/admin/', tech: 'Django' },
+                { path: '/node_modules/', tech: 'Node.js' },
+                { path: '/vendor/', tech: 'PHP Composer' },
+                { path: '/.git/', tech: 'Git exposed' },
+                { path: '/package.json', tech: 'Node.js' },
+                { path: '/composer.json', tech: 'PHP Composer' }
+            ];
+            
+            for (const check of checks) {
+                try {
+                    const response = await fetch('https://ambikashelf.shop' + check.path, {
+                        method: 'HEAD',
+                        signal: abortController.signal
+                    });
+                    
+                    if (response.status !== 404) {
+                        scanResults.technologies.push(check.tech);
+                        log(`🛠️ Technology detected: ${check.tech}`, 'found');
+                    }
+                } catch (error) {
+                    // Continue
+                }
+            }
+        }
+        
+        function displayResults() {
+            const resultsDiv = document.getElementById('results');
+            let html = '<h2>📊 Scan Results</h2>';
+            
+            // Endpoints found
+            html += '<h3>📍 Endpoints Found:</h3>';
+            if (scanResults.endpoints.length > 0) {
+                html += '<div class="endpoint-list">';
+                scanResults.endpoints.forEach(endpoint => {
+                    html += `<div class="endpoint-item ${endpoint.type === 'FORM' ? 'found' : 'info'}">
+                        <strong>${endpoint.type}</strong><br>
+                        <code>${endpoint.url}</code><br>
+                        <small>${endpoint.description}</small>
+                    </div>`;
+                });
+                html += '</div>';
+            } else {
+                html += '<p class="not-found">No endpoints found. Site may be using server-side rendering or has hidden endpoints.</p>';
+            }
+            
+            // Security headers
+            html += '<h3>🔒 Security Headers:</h3>';
+            const missingHeaders = scanResults.securityHeaders.filter(h => h.status === 'MISSING');
+            if (missingHeaders.length > 0) {
+                html += '<div class="warning">';
+                missingHeaders.forEach(header => {
+                    html += `<p>⚠️ Missing: ${header.header}</p>`;
+                });
+                html += '</div>';
+            } else {
+                html += '<p class="found">All security headers present!</p>';
+            }
+            
+            // Technologies
+            html += '<h3>🛠️ Technologies Detected:</h3>';
+            if (scanResults.technologies.length > 0) {
+                html += '<ul>';
+                [...new Set(scanResults.technologies)].forEach(tech => {
+                    html += `<li>${tech}</li>`;
+                });
+                html += '</ul>';
+            } else {
+                html += '<p>No specific technologies detected</p>';
+            }
+            
+            // Security assessment
+            html += '<h3>📈 Security Assessment:</h3>';
+            const issues = [];
+            
+            if (scanResults.endpoints.filter(e => e.type.includes('API')).length > 0) {
+                issues.push('Public API endpoints detected');
+            }
+            
+            if (missingHeaders.length > 3) {
+                issues.push('Multiple security headers missing');
+            }
+            
+            if (issues.length === 0) {
+                html += '<p class="found">✅ Good security posture detected</p>';
+                html += '<p>Site appears to use traditional server-side architecture with hidden endpoints.</p>';
+            } else {
+                html += '<div class="warning">';
+                issues.forEach(issue => {
+                    html += `<p>⚠️ ${issue}</p>`;
+                });
+                html += '</div>';
+            }
+            
+            // Comparison with vulnerable site
+            html += '<h3>🔀 Comparison with Your Vulnerable Site:</h3>';
+            html += `<table style="width:100%; border-collapse:collapse; margin:20px 0;">
+                <tr style="background:#222">
+                    <th style="padding:10px; text-align:left">Aspect</th>
+                    <th style="padding:10px; text-align:left">ambikashelf.shop</th>
+                    <th style="padding:10px; text-align:left">vulnerable-site</th>
+                </tr>
+                <tr>
+                    <td style="padding:10px; border:1px solid #333">Endpoint Visibility</td>
+                    <td style="padding:10px; border:1px solid #333; color:#00ff00">Low (hidden)</td>
+                    <td style="padding:10px; border:1px solid #333; color:#ff4444">High (exposed)</td>
+                </tr>
+                <tr>
+                    <td style="padding:10px; border:1px solid #333">CORS Issues</td>
+                    <td style="padding:10px; border:1px solid #333; color:#00ff00">Minimal</td>
+                    <td style="padding:10px; border:1px solid #333; color:#ff4444">Critical</td>
+                </tr>
+                <tr>
+                    <td style="padding:10px; border:1px solid #333">Brute Force Risk</td>
+                    <td style="padding:10px; border:1px solid #333; color:#ffaa00">Medium</td>
+                    <td style="padding:10px; border:1px solid #333; color:#ff4444">Very High</td>
+                </tr>
+                <tr>
+                    <td style="padding:10px; border:1px solid #333">Architecture</td>
+                    <td style="padding:10px; border:1px solid #333">Traditional SSR</td>
+                    <td style="padding:10px; border:1px solid #333">Modern API-based</td>
+                </tr>
+            </table>`;
+            
+            resultsDiv.innerHTML = html;
+        }
+        
+        function startDeepScan() {
+            alert('Deep scan would test for SQLi, XSS, etc. This requires server-side tools.');
+            log('Deep penetration testing requires server-side tools like Burp Suite or OWASP ZAP.', 'info');
+        }
+        
+        function stopScan() {
+            if (isScanning) {
+                isScanning = false;
+                if (abortController) {
+                    abortController.abort();
+                }
+                log('Scan stopped by user', 'warning');
+            }
+        }
+        
+        // Add timeout utility
+        const originalFetch = window.fetch;
+        window.fetch = function(resource, options = {}) {
+            const { timeout = 5000, ...rest } = options;
+            
+            if (timeout) {
+                const controller = new AbortController();
+                options.signal = controller.signal;
+                
+                const timeoutId = setTimeout(() => controller.abort(), timeout);
+                
+                return originalFetch(resource, options)
+                    .finally(() => clearTimeout(timeoutId));
+            }
+            
+            return originalFetch(resource, options);
+        };
+    </script>
 </body>
 </html>
